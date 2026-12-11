@@ -160,6 +160,9 @@ describe("REDACTED - The Casefile", function () {
     const status = await game.getCaseStatus(caseId);
     expect(status.resolved).to.equal(true);
     expect(status.won).to.equal(clearResult);
+    await expect(
+      game.resolveCase(caseId, decrypted.abiEncodedClearValues, decrypted.decryptionProof),
+    ).to.be.revertedWithCustomError(game, "AlreadyResolved");
   });
 
   async function makeVote(playerIndex: number, suspect: number, clue: number) {
@@ -270,6 +273,48 @@ describe("REDACTED - The Casefile", function () {
     await expect(
       game.connect(vote.signer).revealVote(caseId, vote.suspect, vote.clue, ethers.id("wrong-salt")),
     ).to.be.revertedWithCustomError(game, "CommitmentMismatch");
+  });
+
+  it("rejects an invalid suspect number", async function () {
+    const votes = [];
+
+    for (let i = 0; i < 4; i++) {
+      const vote = await makeVote(i, 4, 0);
+      votes.push(vote);
+      await game.connect(vote.signer).commitVote(caseId, vote.commitment);
+    }
+
+    const vote = votes[0];
+
+    await expect(game.connect(vote.signer).revealVote(caseId, 4, 0, vote.salt)).to.be.revertedWithCustomError(
+      game,
+      "InvalidSuspect",
+    );
+  });
+
+  it("rejects an invalid corrupted clue index", async function () {
+    const votes = [];
+
+    for (let i = 0; i < 4; i++) {
+      const vote = await makeVote(i, 0, 8);
+      votes.push(vote);
+      await game.connect(vote.signer).commitVote(caseId, vote.commitment);
+    }
+
+    const vote = votes[0];
+
+    await expect(game.connect(vote.signer).revealVote(caseId, 0, 8, vote.salt)).to.be.revertedWithCustomError(
+      game,
+      "InvalidClue",
+    );
+  });
+
+  it("prevents an investigator from revealing without committing", async function () {
+    const vote = await makeVote(0, 0, 0);
+
+    await expect(
+      game.connect(vote.signer).revealVote(caseId, vote.suspect, vote.clue, vote.salt),
+    ).to.be.revertedWithCustomError(game, "RevealPhaseNotStarted");
   });
 
   it("prevents an investigator from revealing twice", async function () {
