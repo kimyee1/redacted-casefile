@@ -4,11 +4,13 @@ import { RedactedCasefile, RedactedCasefile__factory } from "../types";
 import { expect } from "chai";
 import { FhevmType } from "@fhevm/hardhat-plugin";
 
+type InvestigatorAddresses = [string, string, string, string];
+
 describe("REDACTED - The Casefile", function () {
   let signers: HardhatEthersSigner[];
   let game: RedactedCasefile;
   let gameAddress: string;
-  let investigators: string[];
+  let investigators: InvestigatorAddresses;
   let caseId: number;
 
   before(async function () {
@@ -75,7 +77,7 @@ describe("REDACTED - The Casefile", function () {
   });
 
   it("rejects duplicate investigator addresses", async function () {
-    const duplicatePlayers = [signers[1].address, signers[2].address, signers[2].address, signers[4].address];
+    const duplicatePlayers: InvestigatorAddresses = [signers[1].address, signers[2].address, signers[2].address, signers[4].address];
 
     await expect(game.createCase(duplicatePlayers)).to.be.revertedWithCustomError(game, "DuplicateInvestigator");
   });
@@ -149,7 +151,7 @@ describe("REDACTED - The Casefile", function () {
 
     expect(verdictEvent).not.to.equal(undefined);
 
-    const verdictHandle = verdictEvent!.args.verdictHandle as string;
+    const verdictHandle = verdictEvent!.args.verdictHandle as `0x${string}`;
     const decrypted = await fhevm.publicDecrypt([verdictHandle]);
     const clearResult = decrypted.clearValues[verdictHandle];
 
@@ -369,7 +371,7 @@ describe("REDACTED - The Casefile", function () {
   });
 
   it("rejects a zero address as an investigator", async function () {
-    const invalidPlayers = [signers[1].address, ethers.ZeroAddress, signers[3].address, signers[4].address];
+    const invalidPlayers: InvestigatorAddresses = [signers[1].address, ethers.ZeroAddress, signers[3].address, signers[4].address];
 
     await expect(game.createCase(invalidPlayers)).to.be.revertedWithCustomError(game, "InvalidInvestigator");
   });
